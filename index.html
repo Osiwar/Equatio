@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Équatio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joueur, net, un duel entre deux amis
+   IDEA: une page de cahier quadrillé suisse où l'on écrit son équation case par case
+   PICTURE: la grille de 9 cases et l'historique coloré, au centre, sous un titre modeste
+   COLOUR and TYPE: papier blanc, encre bleue, rouge/orange/vert du jeu; Kalam manuscrit + Rubik
+   LAYOUT: une colonne de 520px max, chronomètre en haut, clavier maison en bas */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf7,#14171d);--grid:light-dark(#dfe6f2,#222833);--ink:light-dark(#1d2b6e,#dfe5ff);
+--mute:light-dark(#5b6487,#98a1c4);--cell:light-dark(#ffffff,#1d222b);--line:light-dark(#b9c3dc,#3a4252);
+--key:light-dark(#e9edf7,#262c37);--R:#d9443a;--O:#ef9417;--G:#2b9e5a;--pend:light-dark(#c9cfde,#3b4250)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+main{max-width:520px;margin:0 auto;padding:18px 14px 40px}
+h1{font:700 clamp(34px,9vw,46px)/1.05 Kalam,cursive;margin:4px 0 2px}
+h2{font:700 24px/1.1 Kalam,cursive;margin:18px 0 8px}
+p{margin:6px 0}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--cell);border:1.5px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 2px 0 var(--line)}
+button,input{font:inherit;color:inherit}
+.btn{min-height:48px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px;padding:0 18px;cursor:pointer;width:100%}
+.btn.alt{background:var(--key);color:var(--ink)}.btn:disabled{opacity:.45}
+.btn:focus-visible,.k:focus-visible,.c:focus-visible,input:focus-visible{outline:3px solid var(--O);outline-offset:2px}
+.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1}
+input.code{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:0 10px}
+.bigcode{font:700 56px/1 Rubik;letter-spacing:.18em;text-align:center;margin:10px 0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+.timer{font:700 34px/1 Rubik;font-variant-numeric:tabular-nums}.timer.low{color:var(--R)}
+.pill{font-size:14px;background:var(--key);border-radius:99px;padding:4px 12px;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:6px 0}
+.c{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;border:2px solid var(--line);background:var(--cell);font:700 clamp(17px,5.4vw,26px)/1 Rubik;padding:0;cursor:pointer}
+.c.cur{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.t{aspect-ratio:1;display:grid;place-items:center;border-radius:7px;font:700 clamp(15px,4.8vw,22px)/1 Rubik;color:#fff;background:var(--pend)}
+.t.R{background:var(--R)}.t.O{background:var(--O)}.t.G{background:var(--G)}.t.P{color:var(--ink);animation:pulse 1.2s infinite}
+.small .t{font-size:13px;border-radius:5px}.small{gap:3px}
+@keyframes pulse{50%{opacity:.55}}@media(prefers-reduced-motion:reduce){.t.P{animation:none}}
+.hist{display:grid;gap:2px}.hl{display:grid;grid-template-columns:30px 1fr;align-items:center;gap:8px}.hl b{font-size:13px;color:var(--mute);text-align:right}
+.kb{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:12px}
+.k{min-height:48px;border-radius:9px;border:0;background:var(--key);font:700 20px/1 Rubik;cursor:pointer;padding:0}
+.k.R{background:var(--R);color:#fff}.k.O{background:var(--O);color:#fff}.k.G{background:var(--G);color:#fff}
+.k.wide{grid-column:span 3;font-size:16px}
+.msg{min-height:24px;font-size:15px;margin:6px 0}.msg.bad{color:var(--R)}.msg.ok{color:var(--G)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute)}.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+details summary{cursor:pointer;font-weight:500;min-height:32px}details li{margin:4px 0}
+.result{font:700 clamp(34px,9vw,44px)/1.05 Kalam,cursive;text-align:center;margin:8px 0}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font-size:14px;padding:8px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Équatio</h1>
+  <p class="mute">Duel à deux : devine l'équation secrète de l'autre en premier.</p>
+  <div id="app"><div class="card">Chargement…</div></div>
+</main>
+<script>
+{
+const T = 5 * 60 * 1000, N = 9, OPS = '+-*/^=', CHARS = '123456789+-*/^=';
+const RELAY = 'https://ntfy.sh/';
+const SHOW = { '*': '×', '/': '÷', '-': '−' };
+const S = { code: null, uid: null, name: '', es: null, seen: new Set(), events: [], game: null, players: {}, names: {}, me: null,
+  secret: null, draft: Array(N).fill(''), cur: 0, err: '', info: '', view: 'home', q: Promise.resolve(), sent: new Set(), lastPhase: '', online: false, firstAt: 0 };
+const $ = id => document.getElementById(id);
+const isOp = ch => OPS.includes(ch);
+const clean = s => String(s || '').split('').filter(ch => CHARS.includes(ch)).join('').slice(0, N);
+const cleanC = s => String(s || '').replace(/[^GOR]/g, '').slice(0, N);
+const sh = ch => SHOW[ch] || ch;
+const find = (arr, r) => (arr || []).find(x => x && x.r === r);
+const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+
+/* ---------- maths ---------- */
+function evalSide(s) {
+  const t = s.match(/\d+|[-+*/^]/g);
+  if (!t || t.join('') !== s) return NaN;
+  let i = 0;
+  const prim = () => { const x = t[i++]; if (!/^\d+$/.test(x || '')) throw 0; return +x; };
+  const pow = () => { const b = prim(); if (t[i] === '^') { i++; return Math.pow(b, pow()); } return b; };
+  const mul = () => { let v = pow(); while (t[i] === '*' || t[i] === '/') { const o = t[i++], r = pow(); if (o === '/') { if (r === 0) throw 0; v /= r; } else v *= r; } return v; };
+  const add = () => { let v = mul(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], r = mul(); v = o === '+' ? v + r : v - r; } return v; };
+  try { const v = add(); return i === t.length && isFinite(v) ? v : NaN; } catch (e) { return NaN; }
+}
+function validate(a) {
+  if (a.some(x => !x)) return 'Remplis les 9 cases.';
+  if (isOp(a[0]) || isOp(a[N - 1])) return 'Ne commence pas et ne finis pas par une opération.';
+  for (let i = 1; i < N; i++) if (isOp(a[i]) && isOp(a[i - 1])) return 'Pas deux opérations à la suite.';
+  const sides = a.join('').split('=');
+  if (sides.length < 2) return 'Il faut au moins un signe =.';
+  const v = sides.map(evalSide);
+  if (v.some(isNaN)) return 'Un des côtés ne se calcule pas.';
+  const ok = v.every(x => Math.abs(x - v[0]) < 1e-9 * Math.max(1, Math.abs(v[0])));
+  if (!ok) return 'L’égalité est fausse : ' + v.map(x => +x.toFixed(4)).join(' ≠ ') + '.';
+  return '';
+}
+function score(g, s) {
+  const res = Array(N).fill('R'), cnt = {};
+  for (let i = 0; i < N; i++) { if (g[i] === s[i]) res[i] = 'G'; else cnt[s[i]] = (cnt[s[i]] || 0) + 1; }
+  for (let i = 0; i < N; i++) if (res[i] !== 'G' && cnt[g[i]] > 0) { res[i] = 'O'; cnt[g[i]]--; }
+  return res.join('');
+}
+function randExpr(L) {
+  let s = '';
+  for (let i = 0; i < L; i++) {
+    const prevOp = i > 0 && isOp(s[i - 1]);
+    if (i === 0 || i === L - 1 || prevOp || Math.random() < .6) s += 1 + Math.floor(Math.random() * 9);
+    else s += '+-*/^'[Math.floor(Math.random() * (Math.random() < .15 ? 5 : 4))];
+  }
+  return s;
+}
+function genSecret() {
+  for (let k = 0; k < 40000; k++) {
+    const L = 3 + Math.floor(Math.random() * 5), left = randExpr(L), v = evalSide(left);
+    if (!/[-+*/^]/.test(left) || !Number.isInteger(v) || v <= 0) continue;
+    const r = String(v);
+    if (r.includes('0') || r.length !== N - 1 - L) continue;
+    const eq = left + '=' + r;
+    if (!validate(eq.split(''))) return eq;
+  }
+  return '8*9*9=648';
+}
+
+
+/* ---------- rendu ---------- */
+const tiles = (g, c, cls) => '<div class="tiles ' + (cls || '') + '">' + g.split('').map((ch, i) =>
+  '<div class="t ' + (c ? c[i] : 'P') + '">' + sh(ch) + '</div>').join('') + '</div>';
+function keyColors() {
+  const best = {}, rank = { R: 1, O: 2, G: 3 }, op = S.players[oppId()];
+  for (const g of (S.me && S.me.guesses) || []) {
+    const a = g.g && op && find(op.answers, g.r); if (!a) continue;
+    const gs = clean(g.g), c = cleanC(a.c);
+    gs.split('').forEach((ch, i) => { if (!best[ch] || rank[c[i]] > rank[best[ch]]) best[ch] = c[i]; });
+  }
+  return best;
+}
+function editor(label, color, kcOver) {
+  const kc = kcOver || (color ? keyColors() : {});
+  const cells = S.draft.map((ch, i) => '<button class="c' + (i === S.cur ? ' cur' : '') + '" data-cell="' + i + '" aria-label="Case ' + (i + 1) + '">' + sh(ch) + '</button>').join('');
+  const keys = '123456789+-*/^='.split('').map(ch => '<button class="k ' + (kc[ch] || '') + '" data-key="' + ch + '">' + sh(ch) + '</button>').join('');
+  return '<div class="tiles">' + cells + '</div><div class="msg bad">' + (S.info || '') + '</div>' +
+    '<div class="kb">' + keys + '<button class="k" data-key="back" aria-label="Effacer">⌫</button><button class="k wide" data-act="clear">Vider</button></div>' +
+    '<div class="row"><button class="btn" data-act="ok">' + label + '</button></div>';
+}
+function history() {
+  const op = S.players[oppId()];
+  const rows = ((S.me && S.me.guesses) || []).slice().sort((a, b) => a.r - b.r).map(g => {
+    if (!g.g) return '<div class="hl"><b>' + g.r + '</b><span class="mute">Temps écoulé, tour passé</span></div>';
+    const a = op && find(op.answers, g.r);
+    return '<div class="hl"><b>' + g.r + '</b>' + tiles(clean(g.g), a ? cleanC(a.c) : null) + '</div>';
+  });
+  return rows.length ? '<div class="hist">' + rows.join('') + '</div>' : '<p class="mute">Aucune proposition pour l’instant.</p>';
+}
+function oppHistory() {
+  const op = S.players[oppId()];
+  const rows = ((op && op.guesses) || []).filter(g => g.g).sort((a, b) => a.r - b.r).map(g => {
+    const a = find(S.me.answers, g.r);
+    return '<div class="hl"><b>' + g.r + '</b>' + tiles(clean(g.g), a ? cleanC(a.c) : null, 'small') + '</div>';
+  });
+  return rows.length ? '<div class="hist">' + rows.join('') + '</div>' : '<p class="mute">Rien encore.</p>';
+}
+const legend = '<div class="legend"><span><i style="background:var(--G)"></i>bonne place</span><span><i style="background:var(--O)"></i>existe, mauvaise place</span><span><i style="background:var(--R)"></i>absent</span></div>';
+const rules = '<details><summary>Règles</summary><ul>' +
+  '<li>Chacun écrit en 5 minutes une équation <b>vraie</b> de 9 cases avec 1–9 et + − × ÷ ^ =.</li>' +
+  '<li>Chiffres et opérations réutilisables. Pas d’opération au début ni à la fin, jamais deux à la suite.</li>' +
+  '<li>Ensuite, à chaque tour, 5 minutes pour proposer 9 caractères (même sans sens).</li>' +
+  '<li>Vert : bon caractère, bonne place. Orange : présent ailleurs. Rouge : absent.</li>' +
+  '<li>Le premier qui trouve l’équation de l’autre gagne. Même tour : égalité.</li></ul></details>';
+
+
+/* ---------- journal de partie ---------- */
+const blank = () => ({ ready: false, readyAt: 0, guesses: [], answers: [], reveal: null, gaveUp: false });
+function rebuild() {
+  const g = { host: null, guest: null, setupStart: null }, P = {};
+  const evs = S.events.slice().sort((a, b) => a.at - b.at || a.n - b.n);
+  for (const e of evs) {
+    const m = e.m, id = String(m.id || '').slice(0, 40); if (!id) continue;
+    if (m.t === 'join') {
+      if (!g.host) g.host = id; else if (!g.guest && id !== g.host) { g.guest = id; g.setupStart = e.at; }
+      if (id === g.host || id === g.guest) { P[id] = P[id] || blank(); S.names[id] = String(m.name || '').slice(0, 20); }
+      continue;
+    }
+    const p = P[id]; if (!p) continue;
+    const r = Math.floor(+m.r) || 0;
+    if (m.t === 'ready' && !p.ready) { p.ready = true; p.readyAt = e.at; }
+    else if (m.t === 'guess' && r > 0 && !find(p.guesses, r)) p.guesses.push({ r, g: m.g ? clean(m.g) : null, at: e.at });
+    else if (m.t === 'answer' && r > 0 && !find(p.answers, r)) p.answers.push({ r, c: cleanC(m.c), at: e.at });
+    else if (m.t === 'reveal' && !p.reveal) p.reveal = clean(m.s);
+    else if (m.t === 'giveup') p.gaveUp = true;
+  }
+  S.game = g.host ? g : null; S.players = P; S.me = P[S.uid] || null;
+}
+const oppId = () => S.game ? (S.game.host === S.uid ? S.game.guest : S.game.host) : null;
+const oppName = () => S.names[oppId()] || 'Ton adversaire';
+function state() {
+  const g = S.game, me = S.me, op = S.players[oppId()];
+  if (!g || !me) return { phase: S.game && S.game.guest ? 'full' : 'none' };
+  if (!g.guest) return { phase: 'lobby' };
+  if (me.gaveUp || (op && op.gaveUp)) return { phase: 'end', winner: me.gaveUp ? 'opp' : 'me', gaveUp: true };
+  if (!me.ready || !op || !op.ready) return { phase: 'setup', deadline: g.setupStart + T };
+  let start = Math.max(me.readyAt, op.readyAt);
+  for (let r = 1; r < 1000; r++) {
+    const mg = find(me.guesses, r), og = find(op.guesses, r);
+    const mA = mg && (mg.g ? find(op.answers, r) : { at: 0 });
+    const oA = og && (og.g ? find(me.answers, r) : { at: 0 });
+    if (!(mg && og && mA && oA)) return { phase: 'play', round: r, deadline: start + T, mg, og };
+    const mW = mg.g && mA.c === 'G'.repeat(N), oW = og.g && oA.c === 'G'.repeat(N);
+    if (mW || oW) return { phase: 'end', winner: mW && oW ? 'draw' : mW ? 'me' : 'opp', round: r };
+    start = Math.max(mg.at, og.at, mA.at || 0, oA.at || 0);
+  }
+  return { phase: 'end', winner: 'draw' };
+}
+
+/* ---------- relais ---------- */
+const topic = () => 'equatio-v1-' + S.code;
+function connect() {
+  if (S.es) S.es.close();
+  S.seen = new Set(); S.events = [];
+  const es = new EventSource(RELAY + topic() + '/sse?since=all');
+  S.es = es;
+  es.onopen = () => { S.online = true; S.err = ''; render(); };
+  es.onerror = () => { S.online = false; render(); };
+  es.onmessage = ev => {
+    let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+    if (d.event !== 'message' || S.seen.has(d.id)) return;
+    S.seen.add(d.id);
+    let m; try { m = JSON.parse(d.message); } catch (e) { return; }
+    if (!m || typeof m !== 'object') return;
+    S.events.push({ m, at: (+d.time || 0) * 1000, n: S.events.length });
+    rebuild(); process(); render();
+  };
+}
+function pub(m, key) {
+  if (key) { if (S.sent.has(key)) return; S.sent.add(key); }
+  const body = JSON.stringify(m);
+  const send = () => fetch(RELAY + topic(), { method: 'POST', body }).then(r => { if (!r.ok) throw r.status; });
+  S.q = S.q.then(send).catch(() => new Promise(res => setTimeout(res, 1500)).then(send))
+    .catch(() => { if (key) S.sent.delete(key); S.err = 'Envoi impossible : vérifie ta connexion internet.'; render(); });
+}
+
+function process() {
+  const st = state(); if (!S.me) return;
+  const op = S.players[oppId()];
+  if (op && S.secret) for (const g of op.guesses) {
+    if (g.g && g.g.length === N && !find(S.me.answers, g.r)) pub({ t: 'answer', id: S.uid, r: g.r, c: score(g.g, S.secret) }, 'a' + g.r);
+  }
+  if (st.phase === 'end' && S.secret && !S.me.reveal) pub({ t: 'reveal', id: S.uid, s: S.secret }, 'reveal');
+  const key = st.phase + (st.round || '');
+  if (key !== S.lastPhase) { S.lastPhase = key; S.draft = Array(N).fill(''); S.cur = 0; S.info = ''; }
+}
+
+/* ---------- actions ---------- */
+function openGame(code, creating) {
+  S.code = code; S.view = 'game'; S.err = ''; S.sent = new Set(); S.lastPhase = '';
+  S.uid = load('equatio-uid-' + code) || rid(12); store('equatio-uid-' + code, S.uid);
+  S.secret = clean(load('equatio-secret-' + code)) || null;
+  store('equatio-last', code); location.hash = code;
+  S.firstAt = Date.now();
+  connect();
+  pub({ t: 'join', id: S.uid, name: S.name }, 'join');
+  render();
+}
+function createGame() {
+  if (!readName()) return;
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  openGame(Array.from(crypto.getRandomValues(new Uint8Array(5)), b => A[b % A.length]).join(''), true);
+}
+function joinGame(code) {
+  if (!readName()) return;
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
+  if (code.length !== 5) { S.err = 'Le code fait 5 lettres.'; render(); return; }
+  openGame(code, false);
+}
+function readName() {
+  const i = $('nm'); if (i) S.name = i.value.trim().slice(0, 20);
+  if (!S.name) { S.err = 'Écris d’abord ton prénom.'; render(); return false; }
+  store('equatio-name', S.name); return true;
+}
+function lockSecret(eq) {
+  S.secret = eq; store('equatio-secret-' + S.code, eq);
+  pub({ t: 'ready', id: S.uid }, 'ready'); render();
+}
+function submitGuess(g) {
+  const st = state(); if (st.phase !== 'play' || st.mg) return;
+  pub({ t: 'guess', id: S.uid, r: st.round, g }, 'g' + st.round);
+  S.info = g ? 'Envoi…' : ''; render();
+}
+function press(ch) {
+  if (ch === 'back') { if (!S.draft[S.cur] && S.cur > 0) S.cur--; S.draft[S.cur] = ''; }
+  else if (CHARS.includes(ch)) { S.draft[S.cur] = ch; if (S.cur < N - 1) S.cur++; }
+  S.info = ''; render();
+}
+function confirmDraft() {
+  const st = state();
+  if (st.phase === 'setup' && !S.me.ready && !S.sent.has('ready')) {
+    const e = validate(S.draft); if (e) { S.info = e; render(); return; }
+    lockSecret(S.draft.join(''));
+  } else if (st.phase === 'play' && !st.mg) {
+    if (S.draft.some(x => !x)) { S.info = 'Remplis les 9 cases.'; render(); return; }
+    submitGuess(S.draft.join(''));
+  }
+}
+function goHome() { if (S.es) S.es.close(); S.es = null; location.hash = ''; S.view = 'home'; S.err = ''; S.code = null; render(); }
+
+function render() {
+  const app = $('app'); if (!app) return;
+  const err = S.err ? '<div class="msg bad">' + esc(S.err) + '</div>' : '';
+  if (S.view === 'home') {
+    const last = (load('equatio-last') || '').replace(/[^A-Z]/g, '');
+    app.innerHTML = '<div class="card"><h2 style="margin-top:0">Ton prénom</h2><input id="nm" class="code" style="width:100%;letter-spacing:0;text-transform:none;font-size:17px" maxlength="20" placeholder="Prénom" value="' + esc(S.name) + '"></div>' +
+      '<div class="card"><h2 style="margin-top:0">Nouvelle partie</h2><p class="mute">Crée une partie et envoie le code à ton adversaire.</p>' +
+      '<div class="row"><button class="btn" data-act="create">Créer une partie</button></div></div>' +
+      '<div class="card"><h2 style="margin-top:0">Rejoindre</h2><div class="row"><input id="jc" class="code" maxlength="5" placeholder="CODE" autocomplete="off"><button class="btn alt" data-act="join">Rejoindre</button></div>' +
+      (last ? '<button class="link" data-act="resume">Reprendre la partie ' + last + '</button>' : '') + err + '</div>' +
+      '<div class="card">' + legend + rules + '</div>';
+    return;
+  }
+  const st = state();
+  const head = '<div class="top"><span class="pill">Partie ' + S.code + (S.online ? '' : ' · hors ligne') + '</span><button class="link" data-act="home">Quitter</button></div>';
+  if (st.phase === 'none') { app.innerHTML = head + '<div class="card">Connexion à la partie…' + err + '</div>'; return; }
+  if (st.phase === 'full') { app.innerHTML = head + '<div class="card">Cette partie a déjà deux joueurs.</div>'; return; }
+  if (st.phase === 'lobby') {
+    const mine = S.game.host === S.uid;
+    app.innerHTML = head + '<div class="card"><p>Envoie ce code à ton adversaire :</p><div class="bigcode">' + S.code + '</div>' +
+      '<p class="mute">Il ouvre ce même lien, écrit son prénom, touche « Rejoindre » et tape le code. Le chrono démarre dès qu’il arrive.</p>' +
+      (!mine ? '' : '') + err + '</div><div class="card">' + rules + '</div>';
+    return;
+  }
+  const left = st.deadline ? st.deadline - Date.now() : 0;
+  const timer = '<div class="timer' + (left < 30000 ? ' low' : '') + '" id="tm">' + fmt(left) + '</div>';
+  const on = esc(oppName());
+  if (st.phase === 'setup') {
+    if (!S.me.ready && !S.sent.has('ready')) {
+      app.innerHTML = head + '<p class="mute">Contre ' + on + '</p><div class="top"><h2 style="margin:0">Ton équation secrète</h2>' + timer + '</div>' +
+        '<div class="card">' + editor('Verrouiller mon équation') + '<p class="mute">Si le temps s’écoule, une équation au hasard te sera attribuée.</p></div>' + err;
+    } else {
+      app.innerHTML = head + '<div class="top"><h2 style="margin:0">Équation verrouillée</h2>' + timer + '</div>' +
+        '<div class="card">' + tiles(S.secret || '?????????', 'G'.repeat(N)) + '<p class="mute">En attente que ' + on + ' verrouille la sienne…</p></div>' + err;
+    }
+    return;
+  }
+  if (st.phase === 'play') {
+    app.innerHTML = head + '<div class="top"><h2 style="margin:0">Tour ' + st.round + '</h2>' + timer + '</div>' +
+      '<div class="card"><h2 style="margin-top:0">Tes propositions</h2>' + history() + '<div style="margin-top:10px">' + legend + '</div></div>' +
+      (st.mg ? '<div class="card"><p>Proposition envoyée. En attente de ' + on + ' pour le tour suivant…</p></div>'
+        : '<div class="card">' + editor('Proposer', true) + '</div>') +
+      '<div class="card"><h2 style="margin-top:0">Les essais de ' + on + ' sur ton équation</h2>' +
+      '<p class="mute">Ton équation : <b>' + (S.secret || '').split('').map(sh).join('') + '</b></p>' + oppHistory() + '</div>' +
+      '<button class="link" data-act="giveup">Abandonner la partie</button>' + err;
+    return;
+  }
+  if (st.phase === 'end') {
+    const op = S.players[oppId()];
+    const title = st.winner === 'me' ? 'Gagné !' : st.winner === 'opp' ? 'Perdu…' : 'Égalité !';
+    const sub = st.gaveUp ? (st.winner === 'me' ? on + ' a abandonné.' : 'Tu as abandonné.') : st.round ? 'Trouvé au tour ' + st.round + '.' : '';
+    const rev = op && op.reveal ? tiles(op.reveal, 'G'.repeat(N)) : '<p class="mute">Révélation en attente…</p>';
+    app.innerHTML = head + '<div class="card"><div class="result">' + title + '</div><p style="text-align:center">' + sub + '</p>' +
+      '<h2>L’équation de ' + on + '</h2>' + rev + '<h2>La tienne</h2>' + tiles(S.secret || '?????????', 'G'.repeat(N)) +
+      '<div class="row"><button class="btn" data-act="new">Nouvelle partie</button></div></div>' +
+      '<div class="card"><h2 style="margin-top:0">Tes propositions</h2>' + history() + '</div>' + err;
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cell) { S.cur = +b.dataset.cell; render(); return; }
+  if (b.dataset.key) { press(b.dataset.key); return; }
+  const a = b.dataset.act;
+  if (a === 'create') createGame();
+  else if (a === 'join') joinGame($('jc') && $('jc').value);
+  else if (a === 'resume') joinGame(load('equatio-last'));
+  else if (a === 'ok') confirmDraft();
+  else if (a === 'clear') { S.draft = Array(N).fill(''); S.cur = 0; render(); }
+  else if (a === 'giveup') { b.textContent = 'Toucher encore pour confirmer'; b.dataset.act = 'giveup2'; }
+  else if (a === 'giveup2') pub({ t: 'giveup', id: S.uid }, 'giveup');
+  else if (a === 'home' || a === 'new') goHome();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && e.target.id === 'jc') joinGame(e.target.value); return; }
+  if (S.view !== 'game' || !['setup', 'play'].includes(state().phase)) return;
+  const k = ({ x: '*', X: '*', ':': '/' })[e.key] || e.key;
+  if (k.length === 1 && CHARS.includes(k)) press(k);
+  else if (e.key === 'Backspace') press('back');
+  else if (e.key === 'Enter') confirmDraft();
+  else if (e.key === 'ArrowLeft' && S.cur > 0) { S.cur--; render(); }
+  else if (e.key === 'ArrowRight' && S.cur < N - 1) { S.cur++; render(); }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'game' && S.es && S.es.readyState === 2) connect(); });
+
+setInterval(() => {
+  if (S.view !== 'game' || !S.me || !S.online) return;
+  const st = state(), now = Date.now();
+  if (st.phase === 'setup' && !S.me.ready && !S.sent.has('ready') && now > st.deadline) lockSecret(genSecret());
+  if (st.phase === 'play' && !st.mg && now > st.deadline + 1500) submitGuess(null);
+  const tm = $('tm');
+  if (tm && st.deadline) { const l = st.deadline - now; tm.textContent = fmt(l); tm.classList.toggle('low', l < 30000); }
+}, 500);
+
+S.name = load('equatio-name') || '';
+const h0 = location.hash.slice(1).toUpperCase();
+if (/^[A-Z]{5}$/.test(h0) && S.name) openGame(h0, false); else render();
+
+}
+</script>
+</body>
+</html>
